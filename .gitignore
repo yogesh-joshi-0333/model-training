@@ -1,0 +1,19 @@
+# Virtual environment
+venv/
+
+# Model files (large)
+TinyLlama-base/
+tiny_llama_fine_tuned/
+tiny_llama_merged/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# IDE
+.vscode/
+.idea/
+
+# Claude
+.claude/

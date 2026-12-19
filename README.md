@@ -4,7 +4,25 @@ A hands-on, step-by-step project that takes a small open model ([TinyLlama 1.1B 
 
 It is a learning project: five small scripts, one per stage, each commented so you can see what is happening and change it.
 
-> **Credit:** this project follows the idea of Hassan Habib's tutorial, [AI.Llama.Traing.Offline](https://github.com/hassanhabib/AI.Llama.Traing.Offline), rebuilt in Python with TinyLlama and LoRA, plus a test script and an optional GGUF export for llama.cpp.
+> **Credit:** based on the tutorial by Hassan Habib: [AI.Llama.Traing.Offline](https://github.com/hassanhabib/AI.Llama.Traing.Offline).
+
+## Is this "retraining"?
+
+It is **fine-tuning**, which is different from training a model from scratch.
+
+- **Training from scratch (pre-training)** teaches a model language itself from huge amounts of text. It takes weeks on many GPUs. This project does not do that.
+- **Fine-tuning** starts from a model that already exists (TinyLlama) and nudges its behaviour with a small amount of your data.
+- With **LoRA**, the downloaded model's original weights are frozen and stay untouched. Only small extra "adapter" matrices are trained. Merging (step 2) writes a new standalone model that includes them. Your downloaded base copy is not changed and can be reused.
+
+### Fine-tuning or RAG?
+
+| You want to... | Usually better |
+|---|---|
+| Let a model answer from your documents or facts that change often | **RAG** (search your documents, give the relevant text to the model with the question). Cheaper, easy to update, easier to check |
+| Change style, tone, answer format, or make a small model better at one narrow task | **Fine-tuning** (this project) |
+| Run something small fully offline | Fine-tune a small model, then export to GGUF |
+
+Fine-tuning on a few examples is not a reliable way to store facts. Treat it as teaching behaviour.
 
 ## What you will learn
 
@@ -33,11 +51,11 @@ data.jsonl ──▶ step1_finetuning.py ──▶ LoRA adapters ──▶ step2
 
 ## Requirements
 
-- **Python 3.10+** (written and run on 3.12)
+- **Python 3.10 or newer** (written and run on 3.12)
 - **8 GB RAM** minimum, 16 GB recommended
-- **10–15 GB** free disk space (model, checkpoints, merged copy)
+- **10–15 GB** free disk space. The base model is about a 2 GB download, but the saved copies (base, adapters/checkpoints, merged model) can each take several GB
 - Internet for step 0 only. Steps 1 to 3 work offline.
-- For the optional step 4: `git`, `cmake` and a C++ compiler (Linux, macOS or WSL; the script uses `make` and `nproc`)
+- For the optional step 4: `git`, `cmake`, `make` and a C++ compiler on **Linux or WSL** (the script uses `nproc`, which macOS does not have by default)
 
 ## Setup
 
@@ -66,15 +84,15 @@ Open `data.jsonl`. Each line is one training example:
 {"text": "Question: What is Laravel?\nAnswer: Laravel is a free, open-source PHP web framework ..."}
 ```
 
-The repo ships with 7 example lines so the pipeline runs end to end. Replace or extend them with your own FAQs, documentation or notes, and keep the exact `Question: ...\nAnswer: ...` pattern, because the test script prompts the model in the same format.
+The repo ships with 8 example lines so the pipeline runs end to end. Replace or extend them with your own FAQs, documentation or notes, and keep the exact `Question: ...\nAnswer: ...` pattern, because the test script prompts the model in the same format.
 
-**3. Fine-tune** (roughly 15–60 minutes on CPU for a small file)
+**3. Fine-tune** (time depends on your CPU and how much data you have: a few minutes for the 8 sample lines, up to an hour or more for larger files)
 
 ```bash
 python step1_finetuning.py
 ```
 
-You should see the trainable-parameter count (a small fraction of the model) and a loss value printed every 10 steps. The loss should go down.
+You should see the trainable-parameter count (a small fraction of the model). Training progress is logged every 10 steps, so with only the 8 sample lines (about 6 optimizer steps) you will mostly see the final summary, including `train_loss`. With a larger data file you will see the loss printed during training; it should trend down.
 
 **4. Merge the adapters**
 
@@ -88,7 +106,7 @@ python step2_merge.py
 python step3_test.py
 ```
 
-It asks four sample questions (three from your data, one general-knowledge control), then lets you type your own. Type `quit` to leave.
+It asks four sample questions (three are in your data: Laravel, LoRA, TinyLlama; one is a general-knowledge control), then lets you type your own. Type `quit` to leave.
 
 **6. (Optional) Export to GGUF and run with llama.cpp**
 
@@ -114,8 +132,9 @@ These live at the top or inside `step1_finetuning.py`. Change one thing at a tim
 
 ## Set your expectations (please read)
 
-- **This teaches style and facts from your examples. It does not make a small model smart.** TinyLlama is a 1.1B-parameter model. With a handful of examples it mostly learns to repeat the wording you gave it.
-- **More and better data beats more epochs.** A few hundred clean question/answer pairs will show a clear difference. Seven will show it a little.
+- **This nudges a small model with your examples. It does not make it smart.** TinyLlama is a 1.1B-parameter model. With a handful of examples it mostly learns the wording and format you gave it, and it can still get facts wrong.
+- **The training lines do not end with an end-of-text marker,** so the model may keep going after the answer (for example starting a new "Question:"). The test script stops after 100 new tokens.
+- **More and better data beats more epochs.** A few hundred clean question/answer pairs is a better starting point. With only the 8 sample lines the difference may be small or hard to see, because there are very few training steps.
 - The general-knowledge test question ("capital of France") is there on purpose: it shows whether the model still behaves normally or has started forcing everything into your data.
 - Answers are sampled (`temperature=0.7`), so the same question can give different answers on each run.
 - Do not put secrets or personal data in `data.jsonl` if you plan to share the merged model.
